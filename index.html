@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Finanças</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Finanças">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-180.png">
+<style>
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  html,body{height:100%;margin:0;background:#0f1115;color:#eef1f6;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  body{display:flex;flex-direction:column;height:100dvh;overflow:hidden;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  iframe{flex:1;width:100%;min-height:0;border:0;background:#0f1115}
+  form{width:100%;max-width:400px;margin:0 auto;padding:16vh 20px 20px;overflow:auto}
+  h1{font-size:24px;margin:0 0 6px}
+  p{margin:0;color:#a3abbc;font-size:15px;line-height:1.45}
+  label{display:block;font-size:13px;color:#a3abbc;margin:22px 0 6px}
+  input{width:100%;background:#1e222b;border:1px solid #3a4152;color:#eef1f6;border-radius:11px;
+    padding:14px;font:inherit;font-size:16px}
+  button{font:inherit;font-weight:700;border:0;border-radius:12px;background:#6c8cff;color:#0b0e14;
+    padding:15px;cursor:pointer}
+  form button{width:100%;font-size:16px;margin-top:8px}
+  :focus-visible{outline:2px solid #a9bbff;outline-offset:2px}
+  #erro{color:#ff8585;font-size:14px;line-height:1.4;min-height:20px;margin:10px 0 4px}
+  #ajuda{display:flex;align-items:center;gap:12px;padding:12px 16px;background:#1e222b;font-size:14px}
+  #ajuda span{flex:1}
+  #ajuda button{padding:11px 14px;font-size:14px;white-space:nowrap}
+</style>
+</head>
+<body>
+
+<form id="pedir" hidden>
+  <h1>Finanças</h1>
+  <p>Cole o link do app. Ele fica guardado só neste aparelho.</p>
+  <label for="link">Link do app</label>
+  <input id="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"
+         placeholder="https://script.google.com/..." aria-describedby="erro">
+  <div id="erro" role="alert"></div>
+  <button>Abrir</button>
+</form>
+
+<div id="ajuda" role="status" hidden>
+  <span>O app não abriu?</span>
+  <button type="button" id="trocar">Trocar link</button>
+</div>
+
+<noscript><p style="padding:20px">Ative o JavaScript para abrir o app.</p></noscript>
+
+<script>
+(function () {
+  var GUARDA = 'financas-link', ESPERA = 20000;
+  var pedir = document.getElementById('pedir'), campo = document.getElementById('link'),
+      erro = document.getElementById('erro'), ajuda = document.getElementById('ajuda');
+  var quadro = null, relogio = 0;
+
+  // Só aceita link publicado do Apps Script (termina em /exec). Descarta o resto do endereço.
+  function limpar(texto) {
+    var m = String(texto || '').trim()
+      .match(/^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|a\/[\w.-]+\/macros|macros)\/(?:u\/\d+\/)?s\/([\w-]+)\/exec(?=$|[?#])/);
+    return m ? 'https://script.google.com/' + m[1] + '/s/' + m[2] + '/exec' : '';
+  }
+  function ler() { try { return limpar(localStorage.getItem(GUARDA)); } catch (e) { return ''; } }
+  function gravar(v) { try { localStorage.setItem(GUARDA, v); } catch (e) {} }
+
+  function abrir(link) {
+    pedir.hidden = true;
+    ajuda.hidden = true;
+    if (quadro) quadro.remove();
+    quadro = document.createElement('iframe');
+    quadro.title = 'Finanças';
+    quadro.src = link;
+    document.body.insertBefore(quadro, ajuda);
+    clearTimeout(relogio);
+    relogio = setTimeout(function () { ajuda.hidden = false; }, ESPERA);
+  }
+
+  function perguntar() {
+    clearTimeout(relogio);
+    ajuda.hidden = true;
+    if (quadro) { quadro.remove(); quadro = null; }
+    campo.value = ler();
+    erro.textContent = '';
+    pedir.hidden = false;
+  }
+
+  pedir.onsubmit = function (e) {
+    e.preventDefault();
+    var link = limpar(campo.value);
+    if (!link) {
+      erro.textContent = 'Esse não é o link do app. Ele começa com https://script.google.com e termina em /exec.';
+      return;
+    }
+    gravar(link);
+    abrir(link);
+  };
+  document.getElementById('trocar').onclick = perguntar;
+
+  // O app avisa quando abriu. Sem esse aviso, aparece a barra para trocar o link.
+  window.addEventListener('message', function (e) {
+    if (e.data !== 'financas-aberto' || !quadro) return;
+    if (!/^https:\/\/([\w-]+\.)*(googleusercontent\.com|script\.google\.com)$/.test(e.origin)) return;
+    clearTimeout(relogio);
+    ajuda.hidden = true;
+  });
+
+  var salvo = ler();
+  salvo ? abrir(salvo) : perguntar();
+})();
+</script>
+</body>
+</html>
